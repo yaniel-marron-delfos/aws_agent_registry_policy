@@ -21,6 +21,5 @@ __pycache__/
 .DS_Store
 
 # Claude Code (configuración local)
-.claude/
+.claude/*
 !.claude/CLAUDE.md
-.claude/settings.local.json

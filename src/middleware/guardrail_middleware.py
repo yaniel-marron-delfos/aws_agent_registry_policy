@@ -73,6 +73,44 @@ class BedrockGuardrailMiddleware(AgentMiddleware):
         reason = _summarize_assessments(resp.get("assessments") or [])
         return GuardrailResult(blocked=True, reason=reason)
 
+    @hook_config(can_jump_to=["end"])
+    def before_model(self, state, runtime):
+        """Valida el último mensaje humano antes de invocar al modelo."""
+        msgs = state.get("messages") or []
+        last_human = next(
+            (m for m in reversed(msgs) if isinstance(m, HumanMessage)), None
+        )
+        if last_human is None or not isinstance(last_human.content, str):
+            return None
+        return self._guard_message(last_human, msgs, source="INPUT", phase="entrada")
+
+    @hook_config(can_jump_to=["end"])
+    def after_model(self, state, runtime):
+        """Valida el último mensaje del modelo antes de continuar."""
+        msgs = state.get("messages") or []
+        last_ai = next((m for m in reversed(msgs) if isinstance(m, AIMessage)), None)
+        if last_ai is None or not isinstance(last_ai.content, str) or not last_ai.content:
+            return None
+        return self._guard_message(last_ai, msgs, source="OUTPUT", phase="salida")
+
+    def _guard_message(self, message, msgs, source: str, phase: str):
+        """Aplica el guardrail a un mensaje y traduce el resultado a estado del grafo."""
+        result = self._apply(message.content, source=source)
+
+        if result.blocked:
+            aviso = (
+                f"⛔ Bloqueado por Bedrock Guardrails ({phase}): {result.reason}. "
+                f"Este control actúa sobre el CONTENIDO, fuera del razonamiento del LLM."
+            )
+            return {"messages": [AIMessage(content=aviso)], "jump_to": "end"}
+
+        if result.redacted_text is not None:
+            # Reemplazar el contenido del mensaje por la versión redactada
+            message.content = result.redacted_text
+            return {"messages": msgs}
+
+        return None
+
 
 def _summarize_assessments(assessments: list) -> str:
     """Construye un texto legible de qué política del guardrail intervino."""

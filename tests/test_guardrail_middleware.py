@@ -63,3 +63,65 @@ def test_apply_fail_closed_on_exception():
     mw._client = client
     res = mw._apply("cualquier texto", source="INPUT")
     assert res.blocked is True
+
+
+from langchain_core.messages import AIMessage, HumanMessage
+
+
+def test_before_model_blocks_jumps_to_end():
+    client = MagicMock()
+    client.apply_guardrail.return_value = {
+        "action": "GUARDRAIL_INTERVENED", "outputs": [],
+        "assessments": [{"topicPolicy": {"topics": [{"name": "consejos-financieros"}]}}],
+    }
+    mw = _mw(client)
+    state = {"messages": [HumanMessage(content="dame consejos de inversión")]}
+    out = mw.before_model(state, runtime=None)
+    assert out is not None
+    assert out["jump_to"] == "end"
+    assert isinstance(out["messages"][0], AIMessage)
+    assert "consejos-financieros" in out["messages"][0].content
+
+
+def test_before_model_redacts_pii_continues():
+    client = MagicMock()
+    client.apply_guardrail.return_value = {
+        "action": "GUARDRAIL_INTERVENED",
+        "outputs": [{"text": "Mi email es {EMAIL}"}], "assessments": [],
+    }
+    mw = _mw(client)
+    state = {"messages": [HumanMessage(content="Mi email es juan@x.com")]}
+    out = mw.before_model(state, runtime=None)
+    assert out is not None
+    assert "jump_to" not in out
+    assert out["messages"][0].content == "Mi email es {EMAIL}"
+
+
+def test_before_model_clean_returns_none():
+    client = MagicMock()
+    client.apply_guardrail.return_value = {"action": "NONE", "outputs": []}
+    mw = _mw(client)
+    state = {"messages": [HumanMessage(content="hola")]}
+    assert mw.before_model(state, runtime=None) is None
+
+
+def test_after_model_blocks_jumps_to_end():
+    client = MagicMock()
+    client.apply_guardrail.return_value = {
+        "action": "GUARDRAIL_INTERVENED", "outputs": [],
+        "assessments": [{"contentPolicy": {"filters": [{"type": "HATE"}]}}],
+    }
+    mw = _mw(client)
+    state = {"messages": [AIMessage(content="contenido ofensivo")]}
+    out = mw.after_model(state, runtime=None)
+    assert out is not None
+    assert out["jump_to"] == "end"
+    assert "HATE" in out["messages"][0].content
+
+
+def test_after_model_clean_returns_none():
+    client = MagicMock()
+    client.apply_guardrail.return_value = {"action": "NONE", "outputs": []}
+    mw = _mw(client)
+    state = {"messages": [AIMessage(content="respuesta normal")]}
+    assert mw.after_model(state, runtime=None) is None

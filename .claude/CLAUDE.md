@@ -16,8 +16,9 @@ Los cuatro pilares que se demuestran:
 ## Stack técnico
 
 - **Python 3.12** con entorno virtual en `.venv/`
-- **LangGraph 0.2.x** — orquestación del agente (StateGraph, ToolNode, create_react_agent)
-- **LangChain 0.3.x** — tools (@tool decorator), modelos (init_chat_model), mensajes
+- **LangGraph 1.x** — orquestación del agente (StateGraph, checkpointing)
+- **LangChain 1.x** — `create_agent` + middleware (`AgentMiddleware`), tools (@tool), `init_chat_model`
+- **langchain-aws 1.5.x** — integración Bedrock (ChatBedrockConverse)
 - **langgraph-checkpoint-aws 1.0.7** — AgentCoreMemorySaver y AgentCoreMemoryStore
 - **bedrock-agentcore** — Policy, Registry, Runtime
 - **boto3 1.35+** — cliente AWS para AgentCore y Registry
@@ -40,11 +41,14 @@ aws-agentcore-langchain/
 ├── runtime_entrypoint.py     ← entrypoint para AgentCore Runtime (serverless deploy)
 └── src/                      ← código fuente del agente
     ├── config.py             ← configuración centralizada, carga .env
-    ├── agent.py              ← agente ReAct con AgentCoreMemorySaver como checkpointer
+    ├── agent.py              ← agente create_agent con AgentCoreMemorySaver + guardrail middleware
     ├── tools.py              ← 3 herramientas con distintos niveles de permiso
-    └── governance/           ← pilares de gobernanza (Policy + Registry)
-        ├── policies.py       ← definiciones de políticas Cedar + Cedar compilado de referencia
-        └── registry.py       ← registro y aprobación en AWS Agent Registry
+    ├── governance/           ← pilares de gobernanza (Policy + Registry + Guardrails)
+    │   ├── policies.py       ← definiciones de políticas Cedar + Cedar compilado de referencia
+    │   ├── registry.py       ← registro y aprobación en AWS Agent Registry
+    │   └── guardrails.py     ← creación idempotente del Bedrock Guardrail (4 componentes)
+    └── middleware/           ← middleware de LangChain
+        └── guardrail_middleware.py ← BedrockGuardrailMiddleware (before/after_model)
 ```
 
 ---

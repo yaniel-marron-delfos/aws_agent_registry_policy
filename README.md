@@ -5,6 +5,7 @@ Proof of Concept que demuestra la integración entre **LangGraph/LangChain** y *
 1. **AgentCore Policy (Cedar)** — intercepta tool calls antes de ejecutarse, fuera del loop del LLM
 2. **AgentCore Memory** — persistencia de estado entre sesiones sin infraestructura custom
 3. **AWS Agent Registry** — catálogo centralizado con flujo de aprobación (`DRAFT → PENDING_APPROVAL → APPROVED`)
+4. **Bedrock Guardrails** — gobernanza de contenido (filtros, temas denegados, PII, grounding) como middleware de LangChain antes y después del LLM
 
 ## Estructura del proyecto
 
@@ -14,15 +15,18 @@ aws-agentcore-langchain/
 ├── .gitignore
 ├── README.md
 ├── requirements.txt
-├── demo.py                   ← entrypoint: 3 escenarios de demostración autocontenidos
+├── demo.py                   ← entrypoint: 8 escenarios de demostración autocontenidos
 ├── runtime_entrypoint.py     ← entrypoint para AgentCore Runtime (serverless deploy)
 └── src/                      ← código fuente del agente
     ├── config.py             ← configuración centralizada, carga .env
-    ├── agent.py              ← agente ReAct con AgentCoreMemorySaver como checkpointer
+    ├── agent.py              ← agente create_agent con AgentCoreMemorySaver + guardrail middleware
     ├── tools.py              ← 3 herramientas con distintos niveles de permiso
-    └── governance/           ← pilares de gobernanza (Policy + Registry)
-        ├── policies.py       ← políticas Cedar + Cedar compilado de referencia
-        └── registry.py       ← registro y aprobación en AWS Agent Registry
+    ├── governance/           ← pilares de gobernanza (Policy + Registry + Guardrails)
+    │   ├── policies.py       ← políticas Cedar + Cedar compilado de referencia
+    │   ├── registry.py       ← registro y aprobación en AWS Agent Registry
+    │   └── guardrails.py     ← creación idempotente del Bedrock Guardrail (4 componentes)
+    └── middleware/           ← middleware de LangChain
+        └── guardrail_middleware.py ← BedrockGuardrailMiddleware (before/after_model)
 ```
 
 ## Requisitos
@@ -50,6 +54,7 @@ AWS_SECRET_ACCESS_KEY=<credencial IAM>
 AGENTCORE_MEMORY_ID=<id del Memory Store, formato nombre-XXXXXXXXXX>
 AGENT_NAME=poc-governance-agent
 AGENT_REGISTRY_NAME=poc-governance-registry   # opcional
+GUARDRAIL_ID=<opcional>                       # si está, usa ese guardrail en vez de crear uno
 BEDROCK_MODEL_ID=<opcional, override del modelo>
 LANGSMITH_API_KEY=<opcional>
 LANGCHAIN_TRACING_V2=false                    # true solo si hay API key de LangSmith
@@ -200,5 +205,8 @@ El Registry soporta **4 tipos de descriptor**, todos cubiertos por el PoC:
 | 5 | MCP servers en el Registry | Un MCP server queda catalogado con sus tools (descriptorType `MCP`) y es descubrible por capacidad, p. ej. "knowledge base search" (requiere AWS — se omite en `--dry-run`) |
 | 6 | Agent skills en el Registry | Una agent skill (SKILL.md, descriptorType `AGENT_SKILLS`) queda catalogada y es descubrible por capacidad, p. ej. "Cedar policy" (requiere AWS — se omite en `--dry-run`) |
 | 7 | Agentes A2A en el Registry | Un Agent Card del protocolo A2A (descriptorType `A2A`) queda catalogado y es descubrible por capacidad, p. ej. "interoperable agent" (requiere AWS — se omite en `--dry-run`) |
+| 8 | Gobernanza de contenido (Bedrock Guardrails) | El guardrail (4 componentes) actúa como middleware: 8a prompt attack bloqueado, 8b tema denegado ("consejos financieros") bloqueado, 8c PII redactada y continúa, 8d grounding detecta una alucinación (requiere AWS — se omite en `--dry-run`) |
+
+Detalle del Escenario 8 y su relación con AgentCore Policy: ver [`docs/escenario-8-guardrails-y-policy.md`](docs/escenario-8-guardrails-y-policy.md).
 
 Ver `.claude/CLAUDE.md` para la documentación completa de arquitectura, políticas y errores conocidos.

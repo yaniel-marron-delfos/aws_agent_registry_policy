@@ -1,7 +1,7 @@
 """
 agent.py — Agente LangGraph con AgentCore Memory como checkpointer
 
-Implementa un agente ReAct genérico que usa:
+Implementa un agente genérico (create_agent, LangChain 1.x) que usa:
 - AgentCoreMemorySaver para persistencia de estado entre sesiones
 - AgentCoreMemoryStore para memoria semántica long-term (opcional)
 - Bedrock vía bedrock_converse como proveedor del LLM

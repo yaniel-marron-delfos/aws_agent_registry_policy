@@ -125,6 +125,9 @@ def _summarize_assessments(assessments: list) -> str:
         if "contentPolicy" in a:
             cats = [f.get("type", "?") for f in a["contentPolicy"].get("filters", [])]
             parts.append(f"filtro de contenido ({', '.join(cats)})")
+        if "sensitiveInformationPolicy" in a:
+            types = [p.get("type", "?") for p in a["sensitiveInformationPolicy"].get("piiEntities", [])]
+            parts.append(f"PII detectada ({', '.join(types)})")
         if "contextualGroundingPolicy" in a:
             parts.append("grounding/relevancia insuficiente")
     return "; ".join(parts) or "política de contenido"

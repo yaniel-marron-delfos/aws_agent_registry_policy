@@ -1,6 +1,8 @@
 """Tests unitarios del BedrockGuardrailMiddleware (mock boto3)."""
 from unittest.mock import MagicMock
 
+from langchain_core.messages import AIMessage, HumanMessage
+
 from src.middleware.guardrail_middleware import BedrockGuardrailMiddleware
 
 
@@ -65,9 +67,6 @@ def test_apply_fail_closed_on_exception():
     assert res.blocked is True
 
 
-from langchain_core.messages import AIMessage, HumanMessage
-
-
 def test_before_model_blocks_jumps_to_end():
     client = MagicMock()
     client.apply_guardrail.return_value = {
@@ -125,3 +124,17 @@ def test_after_model_clean_returns_none():
     mw = _mw(client)
     state = {"messages": [AIMessage(content="respuesta normal")]}
     assert mw.after_model(state, runtime=None) is None
+
+
+def test_after_model_redacts_pii_continues():
+    client = MagicMock()
+    client.apply_guardrail.return_value = {
+        "action": "GUARDRAIL_INTERVENED",
+        "outputs": [{"text": "Contacto: {EMAIL}"}], "assessments": [],
+    }
+    mw = _mw(client)
+    state = {"messages": [AIMessage(content="Contacto: ana@x.com")]}
+    out = mw.after_model(state, runtime=None)
+    assert out is not None
+    assert "jump_to" not in out
+    assert out["messages"][0].content == "Contacto: {EMAIL}"

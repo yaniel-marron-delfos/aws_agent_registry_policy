@@ -16,6 +16,9 @@ from langchain.agents.middleware import AgentMiddleware, hook_config
 
 logger = logging.getLogger(__name__)
 
+_SOURCE_INPUT = "INPUT"
+_SOURCE_OUTPUT = "OUTPUT"
+
 
 @dataclass
 class GuardrailResult:
@@ -82,7 +85,7 @@ class BedrockGuardrailMiddleware(AgentMiddleware):
         )
         if last_human is None or not isinstance(last_human.content, str):
             return None
-        return self._guard_message(last_human, msgs, source="INPUT", phase="entrada")
+        return self._guard_message(last_human, source=_SOURCE_INPUT, phase="entrada")
 
     @hook_config(can_jump_to=["end"])
     def after_model(self, state, runtime):
@@ -91,23 +94,23 @@ class BedrockGuardrailMiddleware(AgentMiddleware):
         last_ai = next((m for m in reversed(msgs) if isinstance(m, AIMessage)), None)
         if last_ai is None or not isinstance(last_ai.content, str) or not last_ai.content:
             return None
-        return self._guard_message(last_ai, msgs, source="OUTPUT", phase="salida")
+        return self._guard_message(last_ai, source=_SOURCE_OUTPUT, phase="salida")
 
-    def _guard_message(self, message, msgs, source: str, phase: str):
+    def _guard_message(self, message: "AIMessage | HumanMessage", source: str, phase: str):
         """Aplica el guardrail a un mensaje y traduce el resultado a estado del grafo."""
         result = self._apply(message.content, source=source)
 
         if result.blocked:
             aviso = (
-                f"⛔ Bloqueado por Bedrock Guardrails ({phase}): {result.reason}. "
+                f"Bloqueado por Bedrock Guardrails ({phase}): {result.reason}. "
                 f"Este control actúa sobre el CONTENIDO, fuera del razonamiento del LLM."
             )
             return {"messages": [AIMessage(content=aviso)], "jump_to": "end"}
 
         if result.redacted_text is not None:
-            # Reemplazar el contenido del mensaje por la versión redactada
-            message.content = result.redacted_text
-            return {"messages": msgs}
+            # Copia inmutable con el mismo id → el reducer add_messages la reemplaza
+            redacted = message.model_copy(update={"content": result.redacted_text})
+            return {"messages": [redacted]}
 
         return None
 

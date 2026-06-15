@@ -24,6 +24,7 @@ def test_returns_existing_when_name_matches():
     with patch("src.governance.guardrails._control_client", return_value=client):
         gid, ver = ensure_guardrail(name="poc-governance-guardrail")
     assert gid == "existing-id"
+    assert ver == "1"
     client.create_guardrail.assert_not_called()
 
 

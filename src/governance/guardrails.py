@@ -59,8 +59,19 @@ def ensure_guardrail(
 
     client = _control_client()
 
-    # 2. Buscar por nombre (idempotencia)
-    existing = client.list_guardrails().get("guardrails", [])
+    # 2. Buscar por nombre (idempotencia) — paginación completa
+    guardrails = []
+    next_token = None
+    while True:
+        kwargs = {"maxResults": 100}
+        if next_token:
+            kwargs["nextToken"] = next_token
+        response = client.list_guardrails(**kwargs)
+        guardrails.extend(response.get("guardrails", []))
+        next_token = response.get("nextToken")
+        if not next_token:
+            break
+    existing = guardrails
     for g in existing:
         if g.get("name") == name:
             logger.info(f"Guardrail '{name}' ya existe: id='{g['id']}', version='{g['version']}'")

@@ -1,0 +1,26 @@
+# Entorno y credenciales
+.env
+.env.*
+!.env.example
+
+# Entorno virtual
+.venv/
+venv/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# IDE / SO
+.vscode/
+.idea/
+.DS_Store
+
+# Claude Code (configuración local)
+.claude/
+!.claude/CLAUDE.md
+.claude/settings.local.json

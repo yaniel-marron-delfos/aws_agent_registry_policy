@@ -1,5 +1,9 @@
 # PoC — Gobernanza de Agentes IA con AWS AgentCore + LangGraph
 
+<p align="center">
+  <img src="architecture.png" alt="Arquitectura del PoC" width="100%">
+</p>
+
 Proof of Concept que demuestra la integración entre **LangGraph/LangChain** y **AWS Bedrock AgentCore**, enfocado en gobernanza de agentes:
 
 1. **AgentCore Policy (Cedar)** — intercepta tool calls antes de ejecutarse, fuera del loop del LLM

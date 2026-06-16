@@ -22,3 +22,4 @@ __pycache__/
 
 # Claude Code (solo local — NO se versiona)
 .claude/
+.playwright-mcp/
